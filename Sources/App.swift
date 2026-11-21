@@ -15,6 +15,7 @@ final class MicModel: ObservableObject {
     let levels = LevelModel()
     var panelVisible = false
     private var reader: USBReader?
+    private let batteries = AccessoryBatteries()
 
     init() {
         let reader = USBReader { [weak self] in self?.apply($0) }
@@ -33,7 +34,10 @@ final class MicModel: ObservableObject {
             live[settled.tx[i].unit] = settled.tx[i].level
             settled.tx[i].level = nil
         }
-        if settled != state { state = settled }
+        if settled != state {
+            batteries.update(settled.tx)
+            state = settled
+        }
         if panelVisible, live != levels.levels { levels.levels = live }
     }
 }
@@ -528,8 +532,7 @@ struct DJIMicBarApp: App {
     @StateObject private var model = MicModel()
 
     var body: some Scene {
-        // No receiver, no menu bar icon: the app idles invisibly until one is plugged in.
-        MenuBarExtra(isInserted: Binding(get: { model.state.receiverPresent }, set: { _ in })) {
+        MenuBarExtra(isInserted: Binding(get: { !model.state.tx.isEmpty }, set: { _ in })) {
             PanelView(model: model)
         } label: {
             Image(nsImage: statusBarImage(for: model.state))

@@ -8,7 +8,8 @@ A small macOS menu bar app for the **DJI Mic Mini 2**. Plug the USB-C receiver i
 
 ## What it shows
 
-- **Menu bar icon** — appears only while the receiver is plugged in. The four dots next to the microphone are a battery gauge for the transmitter (the weakest one, if two are connected).
+- **Menu bar icon** — appears when a transmitter connects and disappears when the last one disconnects. The four dots show the weakest connected transmitter's battery.
+- **macOS Batteries** — each connected transmitter publishes its charging status and approximate charge. The seven hardware levels map to 100, 83, 67, 50, 33, 17 and 1 percent. The last two fall within the native USB accessory low-battery range. macOS controls notification delivery.
 - **Transmitter** — model picture, battery level, charging state and a live input level bar.
 - **Settings as chips** — white means on, grey means off or informational.
 - **Firmware and serial numbers** — hold <kbd>Option</kbd> while the panel is open.
@@ -46,7 +47,7 @@ The script compiles the sources with `swiftc` and produces an ad-hoc signed app 
 - **Battery is a gauge, not a percentage.** The device reports seven levels, shown as Full … Critical.
 - **Transmitter settings apply to both transmitters at once**, except Voice Tone.
 - **Receiver battery and charging case are not reported** by the known part of the protocol.
-- **Only firmware with the newer ("v2") protocol is decoded.** Older firmware shows an "Old firmware" notice.
+- **Transmitter detection requires v2 firmware.**
 - **The app holds the receiver's control interface exclusively**, so it cannot run alongside another tool that uses it.
 - **The protocol is unofficial** and a firmware update can break it.
 
@@ -58,6 +59,7 @@ The receiver exposes a vendor-specific USB interface (number 6) that streams sta
 |---|---|
 | `Sources/Protocol.swift` | frame parsing, CRC-16, status decoding, command builder |
 | `Sources/USBReader.swift` | USB transport and hot-plug handling |
+| `Sources/AccessoryBatteries.swift` | Per-transmitter macOS battery levels and charging state |
 | `Sources/App.swift` | SwiftUI menu bar panel |
 
 ## Credits

@@ -10,6 +10,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc -O -parse-as-library \
     -target "$(uname -m)-apple-macos13.0" \
     -framework IOUSBHost -framework IOKit \
+    -import-objc-header Sources/AccessoryPower.h \
     Sources/*.swift \
     -o "$APP/Contents/MacOS/DJIMicBar"
 
