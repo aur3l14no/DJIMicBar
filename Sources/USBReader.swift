@@ -87,48 +87,53 @@ final class USBReader {
 
     private func run() {
         while true {
-            let service = findInterface()
-            guard service != 0 else {
-                publish(DeviceState())
-                Thread.sleep(forTimeInterval: 1.5)
-                continue
-            }
-            defer { IOObjectRelease(service) }
+            autoreleasepool { readSession() }
+        }
+    }
 
-            let iface: IOUSBHostInterface
-            let pipe: IOUSBHostPipe
+    private func readSession() {
+        let service = findInterface()
+        guard service != 0 else {
+            publish(DeviceState())
+            Thread.sleep(forTimeInterval: 1.5)
+            return
+        }
+        defer { IOObjectRelease(service) }
+
+        let iface: IOUSBHostInterface
+        let pipe: IOUSBHostPipe
+        do {
+            iface = try IOUSBHostInterface(
+                __ioService: service, options: [], queue: nil, interestHandler: nil)
+            pipe = try iface.copyPipe(withAddress: Self.bulkIn)
+        } catch {
+            publish(DeviceState(receiverPresent: true, openError: error.localizedDescription))
+            Thread.sleep(forTimeInterval: 2)
+            return
+        }
+
+        publish(DeviceState(receiverPresent: true))
+        setOutPipe(try? iface.copyPipe(withAddress: Self.bulkOut))
+        let decoder = Decoder()
+        var failures = 0
+        let data = NSMutableData(length: 512)!
+        while failures < 3 {
             do {
-                iface = try IOUSBHostInterface(
-                    __ioService: service, options: [], queue: nil, interestHandler: nil)
-                pipe = try iface.copyPipe(withAddress: Self.bulkIn)
-            } catch {
-                publish(DeviceState(receiverPresent: true, openError: error.localizedDescription))
-                Thread.sleep(forTimeInterval: 2)
-                continue
-            }
-
-            publish(DeviceState(receiverPresent: true))
-            setOutPipe(try? iface.copyPipe(withAddress: Self.bulkOut))
-            let decoder = Decoder()
-            var failures = 0
-            while true {
-                let data = NSMutableData(length: 512)!
-                var got = 0
-                do {
+                try autoreleasepool {
+                    var got = 0
                     try pipe.__sendIORequest(with: data, bytesTransferred: &got, completionTimeout: 1.0)
-                } catch {
-                    failures += 1
-                    if failures >= 3 || !isPresent() { break }
-                    continue
+                    guard got > 0 else { return }
+                    decoder.feed(Array((data as Data).prefix(got)))
+                    publish(decoder.state)
                 }
                 failures = 0
-                guard got > 0 else { continue }
-                decoder.feed([UInt8](data as Data).prefix(got).map { $0 })
-                publish(decoder.state)
+            } catch {
+                failures += 1
+                if !isPresent() { break }
             }
-            setOutPipe(nil)
-            iface.destroy()
-            Thread.sleep(forTimeInterval: 0.5)
         }
+        setOutPipe(nil)
+        iface.destroy()
+        Thread.sleep(forTimeInterval: 0.5)
     }
 }
